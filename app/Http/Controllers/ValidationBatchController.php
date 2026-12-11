@@ -40,9 +40,24 @@ class ValidationBatchController extends Controller
      */
     public function create(): View
     {
-        $profiles = ValidationProfile::where('is_active', true)->get();
+        $profiles = ValidationProfile::query()
+            ->where('is_active', true)
+            ->with('rules')
+            ->withCount('activeRules')
+            ->get();
+        $profileStructures = $profiles->mapWithKeys(function (ValidationProfile $profile): array {
+            $structure = $profile->slug === 'data-kepegawaian'
+                ? 'No., Nama, NIP, Stat.Jabatan, Pangkat, Gol.Akhir, TMT Gol., Pendidikan (SK), Tgl.Lulus (SK), Jenis Kelamin, Tgl.Lahir, NIK, [3 Kolom Sumber Cadangan], MK, Pengingat SKS, Pengingat Pensiun, Pengingat KGB, No. WA.'
+                : $profile->rules
+                    ->whereBetween('column_index', [0, 14])
+                    ->sortBy('column_index')
+                    ->pluck('column_name')
+                    ->implode(', ');
 
-        return view('batches.create', compact('profiles'));
+            return [$profile->id => $structure];
+        });
+
+        return view('batches.create', compact('profiles', 'profileStructures'));
     }
 
     /**
@@ -75,8 +90,35 @@ class ValidationBatchController extends Controller
             Storage::disk('local')->delete($storedPath);
 
             return back()->withErrors([
-                'file' => 'Baris header Data Kepegawaian tidak ditemukan. Pastikan terdapat kolom seperti Nama/NIP dan setidaknya satu kolom profil yang dikenali.',
+                'file' => $profile->slug === 'petugas-olah-vpkrt'
+                    ? 'Baris header Petugas Olah VPKRT tidak ditemukan. Pastikan file berisi struktur 15 kolom profil VPKRT.'
+                    : 'Baris header Data Kepegawaian tidak ditemukan. Pastikan terdapat kolom seperti Nama/NIP dan setidaknya satu kolom profil yang dikenali.',
             ]);
+        }
+
+        if ($profile->slug === 'petugas-olah-vpkrt') {
+            $headerIssues = $columnMapper->headerIssues($profile->slug, $parsed['headers']);
+            if (array_filter($headerIssues) !== []) {
+                Storage::disk('local')->delete($storedPath);
+                $messages = [];
+
+                if ($headerIssues['missing'] !== []) {
+                    $messages[] = 'kolom wajib tidak ditemukan: '.implode(', ', $headerIssues['missing']);
+                }
+                if ($headerIssues['unknown'] !== []) {
+                    $messages[] = 'header tidak dikenali: '.implode(', ', $headerIssues['unknown']);
+                }
+                if ($headerIssues['duplicates'] !== []) {
+                    $messages[] = 'header duplikat: '.implode(', ', $headerIssues['duplicates']);
+                }
+                if ($headerIssues['misplaced'] !== []) {
+                    $messages[] = 'kolom tidak sesuai urutan: '.implode(', ', array_unique($headerIssues['misplaced']));
+                }
+
+                return back()->withErrors([
+                    'file' => 'Struktur header Petugas Olah VPKRT tidak sesuai ('.implode('; ', $messages).').',
+                ]);
+            }
         }
 
         $mapping = $columnMapper->resolve($profile->slug, $parsed['headers']);
@@ -145,13 +187,36 @@ class ValidationBatchController extends Controller
     /**
      * Mengunduh file template Excel sintetis (dummy) untuk demonstrasi & pengujian TA.
      */
-    public function downloadDummy(DummyDataGenerator $generator): BinaryFileResponse
+    public function downloadDummy(Request $request, DummyDataGenerator $generator): BinaryFileResponse
     {
-        $filePath = $generator->generate();
+        $profileSlug = $request->query('profile', 'data-kepegawaian');
+        if (! in_array($profileSlug, ['data-kepegawaian', 'petugas-olah-vpkrt'], true)) {
+            abort(404);
+        }
+
+        $isVpkrt = $profileSlug === 'petugas-olah-vpkrt';
+        $dataset = $request->query('dataset', 'normal');
+        if (
+            ($isVpkrt && ! in_array($dataset, ['normal', 'anomaly'], true))
+            || (! $isVpkrt && $dataset !== 'normal')
+        ) {
+            abort(404);
+        }
+
+        $filePath = match (true) {
+            ! $isVpkrt => $generator->generate(),
+            $dataset === 'anomaly' => $generator->generateVpkrtAnomalyCases(),
+            default => $generator->generateVpkrt(),
+        };
+        $downloadName = match (true) {
+            ! $isVpkrt => 'data_kepegawaian_dummy_bps_purwakarta.xlsx',
+            $dataset === 'anomaly' => 'petugas_olah_vpkrt_uji_anomali.xlsx',
+            default => 'petugas_olah_vpkrt_dummy.xlsx',
+        };
 
         return response()->download(
             $filePath,
-            'data_kepegawaian_dummy_bps_purwakarta.xlsx',
+            $downloadName,
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
         );
     }

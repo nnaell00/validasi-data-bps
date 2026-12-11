@@ -188,7 +188,7 @@ class DashboardTest extends TestCase
                 'admin_users' => 1,
                 'petugas_users' => 1,
                 'total_batches' => 3,
-                'total_profiles' => 1,
+                'total_profiles' => 2,
             ];
         });
         $response->assertViewHas('recentBatches', function ($batches) use ($anomalousBatch, $completedBatch): bool {
@@ -216,7 +216,7 @@ class DashboardTest extends TestCase
         $response->assertSee('Lihat Detail');
         $response->assertSee('href="'.route('users.index').'" aria-label="Total Pengguna: 2.', false);
         $response->assertSee('href="'.route('batches.index').'" aria-label="Total Sesi Validasi: 3.', false);
-        $response->assertSee('href="'.route('profiles.index').'" aria-label="Total Profil Validasi: 1.', false);
+        $response->assertSee('href="'.route('profiles.index').'" aria-label="Total Profil Validasi: 2.', false);
         $response->assertSee('cursor-pointer', false);
         $response->assertSee('hover:shadow-md', false);
         $response->assertSee('active:scale-[0.99]', false);

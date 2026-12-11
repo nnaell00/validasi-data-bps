@@ -27,6 +27,19 @@ class ValidationEngineTest extends TestCase
         $this->assertSame(3, $result['valid_rows_count']);
     }
 
+    public function test_indonesian_month_name_dates_remain_outside_non_vpkrt_profiles(): void
+    {
+        $profile = $this->createDateValidationProfile();
+
+        $result = (new ValidationEngine)->validate(
+            $profile,
+            [[0 => 'PURWAKARTA, 14 Februari 1992']],
+        );
+
+        $this->assertSame(1, $result['anomalies_count']);
+        $this->assertSame('date_format', $result['anomalies'][0]['anomaly_type']);
+    }
+
     public function test_empty_required_date_is_recorded_as_an_anomaly(): void
     {
         $profile = $this->createDateValidationProfile();

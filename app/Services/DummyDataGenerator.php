@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use DateTimeImmutable;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -11,6 +12,47 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class DummyDataGenerator
 {
+    private const VPKRT_REFERENCE_DATE = '2026-12-10';
+
+    /**
+     * @var array<int, string>
+     */
+    private const VPKRT_HEADERS = [
+        'Nama Lengkap',
+        'Alamat Detail',
+        'Alamat Kecamatan',
+        'Alamat Desa/Kel',
+        'Tempat, Tanggal Lahir',
+        'Umur',
+        'JK',
+        'Status Kawin',
+        'Pendidikan',
+        'Pekerjaan',
+        'No Telp',
+        'SOBAT ID',
+        'Email',
+        'Nomor Rekening',
+        'Nama Bank',
+    ];
+
+    /**
+     * @var array<int, string>
+     */
+    private const INDONESIAN_MONTHS = [
+        1 => 'Januari',
+        2 => 'Februari',
+        3 => 'Maret',
+        4 => 'April',
+        5 => 'Mei',
+        6 => 'Juni',
+        7 => 'Juli',
+        8 => 'Agustus',
+        9 => 'September',
+        10 => 'Oktober',
+        11 => 'November',
+        12 => 'Desember',
+    ];
+
     /**
      * Menghasilkan file Excel sintetis data kepegawaian BPS Purwakarta
      * berisi data valid dan data anomali untuk pengujian sistem.
@@ -134,6 +176,248 @@ class DummyDataGenerator
 
         $writer = new Xlsx($spreadsheet);
         $writer->save($tempPath);
+
+        return $tempPath;
+    }
+
+    /**
+     * Generate synthetic VPKRT rows for demonstrations and validation tests.
+     */
+    public function generateVpkrt(): string
+    {
+        $people = [
+            ['name' => 'Aditya Pratama', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1992-02-14', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'D4/S1', 'occupation' => 'Wiraswasta'],
+            ['name' => 'Siti Rahmawati', 'birth_place' => 'SUBANG', 'birth_date' => '1996-04-15', 'gender' => 'Pr', 'marital_status' => '(1) Belum Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Karyawan Swasta'],
+            ['name' => 'Dedi Kurniawan', 'birth_place' => 'KARAWANG', 'birth_date' => '1988-09-03', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'D3', 'occupation' => 'Pedagang'],
+            ['name' => 'Rina Marlina', 'birth_place' => 'BANDUNG', 'birth_date' => '1994-12-21', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'D4/S1', 'occupation' => 'Guru Honorer'],
+            ['name' => 'Fajar Ramadhan', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1990-06-08', 'gender' => 'Lk', 'marital_status' => '(1) Belum Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Petani'],
+            ['name' => 'Nur Aisyah', 'birth_place' => 'SUMEDANG', 'birth_date' => '1998-03-19', 'gender' => 'Pr', 'marital_status' => '(1) Belum Kawin', 'education' => 'D3', 'occupation' => 'Penjahit'],
+            ['name' => 'Rizky Maulana', 'birth_place' => 'CIANJUR', 'birth_date' => '1985-11-27', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'D4/S1', 'occupation' => 'Karyawan Swasta'],
+            ['name' => 'Dewi Anggraini', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1993-07-12', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'D4/S1', 'occupation' => 'Pemilik Warung'],
+            ['name' => 'Agus Setiawan', 'birth_place' => 'TASIKMALAYA', 'birth_date' => '1982-01-30', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Buruh Harian'],
+            ['name' => 'Maya Puspitasari', 'birth_place' => 'CIREBON', 'birth_date' => '2000-10-05', 'gender' => 'Pr', 'marital_status' => '(1) Belum Kawin', 'education' => 'D4/S1', 'occupation' => 'Mahasiswa'],
+            ['name' => 'Budi Hermawan', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1987-05-16', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'D3', 'occupation' => 'Montir'],
+            ['name' => 'Lina Apriliani', 'birth_place' => 'GARUT', 'birth_date' => '1995-08-24', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Pedagang'],
+            ['name' => 'Rudi Hartono', 'birth_place' => 'SUBANG', 'birth_date' => '1979-04-02', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Peternak'],
+            ['name' => 'Fitri Handayani', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1999-02-11', 'gender' => 'Pr', 'marital_status' => '(1) Belum Kawin', 'education' => 'D4/S1', 'occupation' => 'Staf Administrasi'],
+            ['name' => 'Ilham Fauzi', 'birth_place' => 'BEKASI', 'birth_date' => '1991-09-29', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'D3', 'occupation' => 'Pengemudi'],
+            ['name' => 'Nia Kurniasih', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1989-12-07', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'D4/S1', 'occupation' => 'Karyawan Swasta'],
+            ['name' => 'Wahyu Saputra', 'birth_place' => 'BOGOR', 'birth_date' => '1997-06-18', 'gender' => 'Lk', 'marital_status' => '(1) Belum Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Teknisi'],
+            ['name' => 'Yuni Lestari', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1986-03-25', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'D3', 'occupation' => 'Kader Posyandu'],
+            ['name' => 'Taufik Hidayat', 'birth_place' => 'MAJALENGKA', 'birth_date' => '1994-01-09', 'gender' => 'Lk', 'marital_status' => '(1) Belum Kawin', 'education' => 'D4/S1', 'occupation' => 'Wiraswasta'],
+            ['name' => 'Eka Novitasari', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1992-11-13', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'D4/S1', 'occupation' => 'Guru'],
+            ['name' => 'Hendra Gunawan', 'birth_place' => 'KUNINGAN', 'birth_date' => '1984-08-31', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Petani'],
+            ['name' => 'Salsa Amelia', 'birth_place' => 'PURWAKARTA', 'birth_date' => '2001-05-22', 'gender' => 'Pr', 'marital_status' => '(1) Belum Kawin', 'education' => 'D4/S1', 'occupation' => 'Kasir'],
+            ['name' => 'Andi Firmansyah', 'birth_place' => 'CIMAHI', 'birth_date' => '1990-10-17', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'D3', 'occupation' => 'Karyawan Swasta'],
+            ['name' => 'Wulan Sari', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1983-02-06', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Perajin Makanan'],
+            ['name' => 'Doni Saputro', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1996-07-04', 'gender' => 'Lk', 'marital_status' => '(1) Belum Kawin', 'education' => 'D4/S1', 'occupation' => 'Petugas Lapangan'],
+            ['name' => 'Ratna Komalasari', 'birth_place' => 'SUKABUMI', 'birth_date' => '1981-12-19', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'D3', 'occupation' => 'Penjual Kue'],
+            ['name' => 'Rangga Permana', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1998-09-11', 'gender' => 'Lk', 'marital_status' => '(1) Belum Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Wiraswasta'],
+            ['name' => 'Nenden Nurhayati', 'birth_place' => 'CIAMIS', 'birth_date' => '1988-04-28', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'D4/S1', 'occupation' => 'Guru Honorer'],
+            ['name' => 'Yusuf Maulana', 'birth_place' => 'PURWAKARTA', 'birth_date' => '1978-07-23', 'gender' => 'Lk', 'marital_status' => '(2) Kawin', 'education' => 'SMA/SMK', 'occupation' => 'Peternak'],
+            ['name' => 'Dian Pertiwi', 'birth_place' => 'INDRAMAYU', 'birth_date' => '1993-05-02', 'gender' => 'Pr', 'marital_status' => '(2) Kawin', 'education' => 'D3', 'occupation' => 'Staf Administrasi'],
+        ];
+
+        $regions = [
+            ['district' => '(SYN-K01) KECAMATAN SINTETIS 01', 'village' => '(SYN-D01) DESA SINTETIS 01', 'hamlet' => 'Kenanga Sintetis'],
+            ['district' => '(SYN-K02) KECAMATAN SINTETIS 02', 'village' => '(SYN-D02) DESA SINTETIS 02', 'hamlet' => 'Melati Sintetis'],
+            ['district' => '(SYN-K03) KECAMATAN SINTETIS 03', 'village' => '(SYN-D03) DESA SINTETIS 03', 'hamlet' => 'Cempaka Sintetis'],
+            ['district' => '(SYN-K04) KECAMATAN SINTETIS 04', 'village' => '(SYN-D04) DESA SINTETIS 04', 'hamlet' => 'Mawar Sintetis'],
+            ['district' => '(SYN-K05) KECAMATAN SINTETIS 05', 'village' => '(SYN-D05) DESA SINTETIS 05', 'hamlet' => 'Flamboyan Sintetis'],
+            ['district' => '(SYN-K06) KECAMATAN SINTETIS 06', 'village' => '(SYN-D06) DESA SINTETIS 06', 'hamlet' => 'Anggrek Sintetis'],
+        ];
+
+        $rows = [];
+        $accountLengths = [12, 14, 15, 16, 13];
+        foreach ($people as $index => $person) {
+            $sequence = $index + 1;
+            $region = $regions[$index % count($regions)];
+            $accountNumber = str_pad(
+                (string) (910000 + ($sequence * 137)),
+                $accountLengths[$index % count($accountLengths)],
+                '0',
+                STR_PAD_LEFT,
+            );
+
+            $rows[] = $this->buildVpkrtRow(array_merge($person, [
+                'district' => $region['district'],
+                'village' => $region['village'],
+                'address' => sprintf(
+                    'Kp. %s, Jl. Data Sintetis No. %d, RT %03d/RW %03d',
+                    $region['hamlet'],
+                    $sequence + 4,
+                    ($sequence % 8) + 1,
+                    ($sequence % 5) + 1,
+                ),
+                'phone' => sprintf('+62 812-0000-%04d', $sequence),
+                'sobat_id' => sprintf('SIM-VPKRT-%06d', $sequence),
+                'email' => sprintf('responden%03d@example.com', $sequence),
+                'account_number' => $accountNumber,
+                'bank' => ['Bank Mandiri', 'BRI', 'BNI', 'BCA', 'BTN', 'BSI'][$index % 6],
+            ]), $sequence);
+        }
+
+        return $this->writeVpkrtSpreadsheet(
+            'Data Normal',
+            'DATA NORMAL VPKRT — data, ID, telepon, dan rekening sepenuhnya sintetis; bukan data resmi atau nomor aktif.',
+            'Tanggal acuan perhitungan umur: 10 Desember 2026. Kode wilayah SYN hanya penanda contoh, bukan kode wilayah resmi.',
+            $rows,
+            'dummy_data_petugas_olah_vpkrt.xlsx',
+        );
+    }
+
+    /**
+     * Generate a separate workbook containing deliberately invalid test cases.
+     */
+    public function generateVpkrtAnomalyCases(): string
+    {
+        $basePerson = [
+            'name' => 'Uji Anomali',
+            'birth_place' => 'PURWAKARTA',
+            'birth_date' => '1996-04-15',
+            'gender' => 'Pr',
+            'marital_status' => '(1) Belum Kawin',
+            'education' => 'D4/S1',
+            'occupation' => 'Petugas Lapangan',
+            'district' => '(SYN-K01) KECAMATAN SINTETIS 01',
+            'village' => '(SYN-D01) DESA SINTETIS 01',
+            'address' => 'Kp. Pengujian Sintetis, Jl. Data No. 1, RT 001/RW 001',
+            'phone' => '+62 812-0000-0100',
+            'email' => 'uji.anomali@example.com',
+            'account_number' => '000000910100',
+            'bank' => 'Bank Mandiri',
+        ];
+        $cases = [
+            ['name' => 'Uji Anomali Email', 'email' => 'alamat-email-tidak-valid'],
+            ['name' => 'Uji Anomali Umur Teks', 'age' => 'dua puluh'],
+            ['name' => 'Uji Anomali Umur Nol', 'age' => 0],
+            ['name' => 'Uji Anomali Umur Negatif', 'age' => -5],
+            ['name' => 'Uji Anomali Telepon', 'phone' => '+62 812-ABCD-0105'],
+            ['name' => 'Simulasi Rekening Kosong', 'account_number' => '', 'bank' => ''],
+            ['name' => 'Simulasi Rekening Berkarakter', 'account_number' => 'ABC-910100'],
+            ['name' => 'Simulasi Nama Bank Kosong', 'bank' => ''],
+            ['name' => 'Uji Anomali Nama Angka', 'name' => '12345678'],
+            ['name' => 'Simulasi SOBAT ID Duplikat', 'sobat_id' => 'SIM-VPKRT-000101'],
+            ['name' => 'Simulasi Format SOBAT ID', 'sobat_id' => 'ID-BELUM-DIKONFIGURASI'],
+            ['name' => 'Simulasi Kategori JK', 'gender' => 'Kategori Belum Dikonfirmasi'],
+            ['name' => 'Simulasi Status Kawin', 'marital_status' => 'Kategori Belum Dikonfirmasi'],
+            ['name' => 'Simulasi Kategori Pendidikan', 'education' => 'Kategori Belum Dikonfirmasi'],
+            ['name' => 'Simulasi Umur Tidak Sesuai Tanggal', 'age' => 29],
+            [
+                'name' => 'Simulasi Pasangan Wilayah',
+                'district' => '(SYN-K01) KECAMATAN SINTETIS 01',
+                'village' => '(SYN-D02) DESA SINTETIS 02',
+            ],
+        ];
+        $rows = [];
+
+        foreach ($cases as $index => $case) {
+            $rows[] = $this->buildVpkrtRow(array_merge($basePerson, $case), $index + 101);
+        }
+
+        return $this->writeVpkrtSpreadsheet(
+            'Data Uji Anomali',
+            'DATA UJI ANOMALI VPKRT — berkas ini terpisah dari data normal dan berisi nilai yang sengaja dibuat untuk pengujian.',
+            'Aturan rekening/bank, SOBAT ID, kategori, konsistensi umur, dan referensi wilayah masih nonaktif; baris simulasi bukan anomali resmi.',
+            $rows,
+            'dummy_data_petugas_olah_vpkrt_uji_anomali.xlsx',
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $person
+     * @return array<int, mixed>
+     */
+    private function buildVpkrtRow(array $person, int $sequence): array
+    {
+        $birthDate = DateTimeImmutable::createFromFormat('!Y-m-d', $person['birth_date']);
+        if ($birthDate === false) {
+            throw new \LogicException('Tanggal lahir pada data sintetis VPKRT tidak valid.');
+        }
+
+        $referenceDate = new DateTimeImmutable(self::VPKRT_REFERENCE_DATE);
+        $age = $person['age'] ?? $birthDate->diff($referenceDate)->y;
+        $formattedBirthDate = sprintf(
+            '%s, %d %s %s',
+            $person['birth_place'],
+            (int) $birthDate->format('j'),
+            self::INDONESIAN_MONTHS[(int) $birthDate->format('n')],
+            $birthDate->format('Y'),
+        );
+
+        return [
+            $person['name'],
+            $person['address'],
+            $person['district'],
+            $person['village'],
+            $formattedBirthDate,
+            $age,
+            $person['gender'],
+            $person['marital_status'],
+            $person['education'],
+            $person['occupation'],
+            $person['phone'],
+            $person['sobat_id'] ?? sprintf('SIM-VPKRT-%06d', $sequence),
+            $person['email'],
+            $person['account_number'],
+            $person['bank'],
+        ];
+    }
+
+    /**
+     * @param  array<int, array<int, mixed>>  $rows
+     */
+    private function writeVpkrtSpreadsheet(
+        string $sheetTitle,
+        string $notice,
+        string $additionalNotice,
+        array $rows,
+        string $fileName,
+    ): string {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle($sheetTitle);
+        $sheet->setCellValueExplicit('A1', $notice, DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('A2', $additionalNotice, DataType::TYPE_STRING);
+
+        foreach (self::VPKRT_HEADERS as $columnIndex => $header) {
+            $column = Coordinate::stringFromColumnIndex($columnIndex + 1);
+            $sheet->setCellValue("{$column}3", $header);
+        }
+
+        foreach ($rows as $rowIndex => $row) {
+            foreach ($row as $columnIndex => $value) {
+                $column = Coordinate::stringFromColumnIndex($columnIndex + 1);
+                $coordinate = $column.($rowIndex + 4);
+
+                if (in_array($columnIndex, [10, 11, 13], true)) {
+                    $sheet->setCellValueExplicit($coordinate, (string) $value, DataType::TYPE_STRING);
+                } else {
+                    $sheet->setCellValue($coordinate, $value);
+                }
+            }
+        }
+
+        $lastColumn = Coordinate::stringFromColumnIndex(count(self::VPKRT_HEADERS));
+        $sheet->getStyle("A3:{$lastColumn}3")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '004B87']],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+
+        foreach (range(1, count(self::VPKRT_HEADERS)) as $columnIndex) {
+            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($columnIndex))->setAutoSize(true);
+        }
+
+        $tempPath = storage_path('app/'.$fileName);
+        if (! file_exists(dirname($tempPath))) {
+            mkdir(dirname($tempPath), 0755, true);
+        }
+
+        (new Xlsx($spreadsheet))->save($tempPath);
 
         return $tempPath;
     }

@@ -36,6 +36,8 @@ class ValidationBatchExcelExporter
     private function populateEmployeeSheet(Worksheet $sheet, ValidationBatch $batch): void
     {
         $headers = $batch->headers ?? [];
+        $preservedSourceColumnIndices = $batch->preservedSourceColumnIndices();
+        $isVpkrt = $batch->profile?->slug === 'petugas-olah-vpkrt';
 
         foreach ($headers as $columnIndex => $header) {
             $coordinate = Coordinate::stringFromColumnIndex($columnIndex + 1).'1';
@@ -47,10 +49,11 @@ class ValidationBatchExcelExporter
 
             foreach (array_keys($headers) as $columnIndex) {
                 $coordinate = Coordinate::stringFromColumnIndex($columnIndex + 1).$excelRow;
-                $value = in_array($columnIndex, ValidationBatch::PRESERVED_SOURCE_COLUMN_INDICES, true)
+                $value = in_array($columnIndex, $preservedSourceColumnIndices, true)
                     ? ($row->original_data[$columnIndex] ?? null)
                     : ($row->current_data[$columnIndex] ?? null);
-                $isIdentifier = in_array($columnIndex, [2, 11], true);
+                $isIdentifier = in_array($columnIndex, [2, 11], true)
+                    || ($isVpkrt && in_array($columnIndex, [10, 11, 13], true));
 
                 $this->setCellValue($sheet, $coordinate, $value, $isIdentifier);
             }

@@ -17,6 +17,8 @@ class RowAnomaly extends Model
         'column_index',
         'invalid_value',
         'error_message',
+        'anomaly_type',
+        'suggestion',
         'needs_confirmation',
         'confirmation_note',
         'is_resolved',

@@ -332,6 +332,8 @@
                 Distribusi memakai data terbaru setelah koreksi. Jumlah baris valid/anomali adalah hasil validasi tersimpan; jalankan validasi ulang setelah koreksi untuk memperbaruinya.
             </p>
         </section>
+    @elseif($vpkrtInformationSummary)
+        @include('validation.vpkrt-summary')
     @else
         <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div class="app-card p-4">
@@ -410,8 +412,8 @@
                 <thead class="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider">
                     <tr>
                         <th class="px-4 py-3.5 text-center">Baris</th>
-                        <th class="px-4 py-3.5">Nama & NIP</th>
-                        <th class="px-4 py-3.5">Pangkat / Golongan</th>
+                        <th class="px-4 py-3.5">{{ $batch->profile?->slug === 'petugas-olah-vpkrt' ? 'Nama & SOBAT ID' : 'Nama & NIP' }}</th>
+                        <th class="px-4 py-3.5">{{ $batch->profile?->slug === 'petugas-olah-vpkrt' ? 'Umur / JK' : 'Pangkat / Golongan' }}</th>
                         <th class="px-4 py-3.5">Status Validasi</th>
                         <th class="px-4 py-3.5">Temuan Anomali & Pesan Kesalahan</th>
                         <th class="px-4 py-3.5 text-right">Aksi</th>
@@ -421,10 +423,13 @@
                     @forelse($rows as $row)
                         @php
                             $data = $row->current_data;
-                            $nama = $data[1] ?? '-';
-                            $nip = $data[2] ?? '-';
-                            $pangkat = $data[4] ?? '-';
-                            $gol = $data[5] ?? '-';
+                            $isVpkrt = $batch->profile?->slug === 'petugas-olah-vpkrt';
+                            $nama = $data[$isVpkrt ? 0 : 1] ?? '-';
+                            $identifier = $data[$isVpkrt ? 11 : 2] ?? '-';
+                            $identifierLabel = $isVpkrt ? 'SOBAT ID' : 'NIP';
+                            $primaryDetail = $data[$isVpkrt ? 5 : 4] ?? '-';
+                            $secondaryDetail = $data[$isVpkrt ? 6 : 5] ?? '-';
+                            $secondaryLabel = $isVpkrt ? 'JK' : 'Gol';
                             $anomalies = $row->anomalies;
                             $hasAnomalies = $anomalies->isNotEmpty();
                         @endphp
@@ -434,7 +439,7 @@
                             </td>
                             <td class="px-4 py-4">
                                 <div class="font-bold text-slate-900">{{ $nama ?: '(Nama Kosong)' }}</div>
-                                <div class="text-[11px] font-mono text-slate-500">NIP: {{ $nip ?: '-' }}</div>
+                                <div class="text-[11px] font-mono text-slate-500">{{ $identifierLabel }}: {{ $identifier ?: '-' }}</div>
                                 @if($row->is_corrected)
                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 mt-1">
                                         <svg class="w-3 h-3 mr-1 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -445,8 +450,8 @@
                                 @endif
                             </td>
                             <td class="px-4 py-4">
-                                <div class="text-slate-800 font-medium">{{ $pangkat ?: '-' }}</div>
-                                <div class="text-[11px] text-slate-500 font-mono">Gol: {{ $gol ?: '-' }}</div>
+                                <div class="text-slate-800 font-medium">{{ $isVpkrt ? 'Umur: ' : '' }}{{ $primaryDetail ?: '-' }}</div>
+                                <div class="text-[11px] text-slate-500 font-mono">{{ $secondaryLabel }}: {{ $secondaryDetail ?: '-' }}</div>
                             </td>
                             <td class="px-4 py-4 whitespace-nowrap">
                                 @if(! $hasAnomalies)
@@ -479,9 +484,15 @@
                                                     @endif
                                                 </div>
                                                 <div class="mt-0.5 text-rose-700">{{ $anomaly->error_message }}</div>
+                                                <div class="mt-0.5 text-[10px] font-semibold text-rose-800">
+                                                    Jenis anomali: {{ str_replace('_', ' ', $anomaly->anomaly_type ?: 'format') }}
+                                                </div>
                                                 <div class="mt-0.5 text-[10px] text-slate-500 font-mono">
                                                     Nilai saat ini: <code class="bg-white px-1 py-0.2 rounded border border-rose-200 font-bold text-rose-900">{{ $anomaly->invalid_value !== null && $anomaly->invalid_value !== '' ? $anomaly->invalid_value : '(KOSONG)' }}</code>
                                                 </div>
+                                                @if($anomaly->suggestion)
+                                                    <div class="mt-0.5 text-[10px] text-blue-800">Saran: {{ $anomaly->suggestion }}</div>
+                                                @endif
                                             </div>
                                         @endforeach
                                     </div>

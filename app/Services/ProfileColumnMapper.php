@@ -27,6 +27,23 @@ class ProfileColumnMapper
             'status_jabatan' => ['Status Jabatan', 'Stat.Jabatan'],
             'no_wa' => ['No. WA', 'No WA', 'Nomor WhatsApp'],
         ],
+        'petugas-olah-vpkrt' => [
+            'nama_lengkap' => ['Nama Lengkap'],
+            'alamat_detail' => ['Alamat Detail'],
+            'alamat_kecamatan' => ['Alamat Kecamatan'],
+            'alamat_desa_kel' => ['Alamat Desa/Kel'],
+            'tempat_tanggal_lahir' => ['Tempat, Tanggal Lahir'],
+            'umur' => ['Umur'],
+            'jk' => ['JK'],
+            'status_kawin' => ['Status Kawin'],
+            'pendidikan' => ['Pendidikan'],
+            'pekerjaan' => ['Pekerjaan'],
+            'no_telp' => ['No Telp'],
+            'sobat_id' => ['SOBAT ID'],
+            'email' => ['Email'],
+            'nomor_rekening' => ['Nomor Rekening'],
+            'nama_bank' => ['Nama Bank'],
+        ],
     ];
 
     /**
@@ -94,6 +111,7 @@ class ProfileColumnMapper
 
         $bestIndex = null;
         $bestScore = 0;
+        $isVpkrt = $profileSlug === 'petugas-olah-vpkrt';
 
         foreach (array_slice($rows, 0, 25, true) as $rowIndex => $row) {
             $resolution = $this->resolve($profileSlug, $row);
@@ -111,18 +129,100 @@ class ProfileColumnMapper
                 }
             }
 
-            $identifyingFieldFound = $resolution['columns']['nama'] !== null
-                || $resolution['columns']['nip'] !== null
-                || isset($resolution['ambiguous']['nama'])
-                || isset($resolution['ambiguous']['nip']);
+            $identifyingFieldFound = $isVpkrt
+                ? ($resolution['columns']['nama_lengkap'] !== null || isset($resolution['ambiguous']['nama_lengkap']))
+                : ($resolution['columns']['nama'] !== null
+                    || $resolution['columns']['nip'] !== null
+                    || isset($resolution['ambiguous']['nama'])
+                    || isset($resolution['ambiguous']['nip']));
 
-            if ($score >= 2 && $identifyingFieldFound && $score > $bestScore) {
+            if (
+                ($isVpkrt && $score > $bestScore)
+                || (! $isVpkrt && $score >= 2 && $identifyingFieldFound && $score > $bestScore)
+            ) {
                 $bestIndex = $rowIndex;
                 $bestScore = $score;
             }
         }
 
-        return $bestIndex;
+        return $bestIndex ?? ($isVpkrt ? array_key_first($rows) : null);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function expectedHeaders(string $profileSlug): array
+    {
+        return array_map(
+            static fn (array $aliases): string => $aliases[0],
+            array_values(self::PROFILE_FIELDS[$profileSlug] ?? []),
+        );
+    }
+
+    /**
+     * @param  array<int, mixed>  $headers
+     * @return array{
+     *     missing: array<int, string>,
+     *     unknown: array<int, string>,
+     *     duplicates: array<int, string>,
+     *     misplaced: array<int, string>
+     * }
+     */
+    public function headerIssues(string $profileSlug, array $headers): array
+    {
+        $expectedHeaders = $this->expectedHeaders($profileSlug);
+        $normalizedExpected = $expectedHeaders;
+        $normalizedActual = array_map(static fn (mixed $header): string => trim((string) $header), $headers);
+        $counts = array_count_values($normalizedActual);
+
+        $missing = [];
+        $duplicates = [];
+        $misplaced = [];
+
+        foreach ($normalizedExpected as $index => $expected) {
+            if (($counts[$expected] ?? 0) === 0) {
+                $missing[] = $expectedHeaders[$index];
+            } elseif (($counts[$expected] ?? 0) > 1) {
+                $duplicates[] = $expectedHeaders[$index];
+            } elseif (($normalizedActual[$index] ?? null) !== $expected) {
+                $misplaced[] = $expectedHeaders[$index];
+            }
+        }
+
+        $unknown = [];
+        foreach ($headers as $index => $header) {
+            if (! in_array($normalizedActual[$index], $normalizedExpected, true)) {
+                $unknown[] = (string) $header;
+            }
+        }
+
+        return [
+            'missing' => $missing,
+            'unknown' => $unknown,
+            'duplicates' => array_values(array_unique($duplicates)),
+            'misplaced' => $misplaced,
+        ];
+    }
+
+    /**
+     * @param  array<int, mixed>  $headers
+     * @return array<int, int>
+     */
+    public function textIdentifierColumnIndexes(string $profileSlug, array $headers): array
+    {
+        $identifierFields = match ($profileSlug) {
+            'petugas-olah-vpkrt' => ['no_telp', 'sobat_id', 'nomor_rekening'],
+            default => [],
+        };
+        $mapping = $this->resolve($profileSlug, $headers);
+
+        return array_values(array_filter(
+            array_map(
+                static fn (string $field): ?int => $mapping['columns'][$field] ?? null,
+                $identifierFields,
+            ),
+            static fn (?int $columnIndex): bool => $columnIndex !== null,
+        ));
     }
 
     /**

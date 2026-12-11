@@ -47,7 +47,7 @@
         <div>
             <div class="font-bold text-sky-950 mb-0.5">Integritas Data Sumber Terjaga</div>
             <p class="leading-relaxed">
-                Tabel di bawah adalah <strong>data mentah asli</strong> dari file Excel. Sistem tidak pernah mengubah berkas sumber secara otomatis. Tiga kolom cadangan yang belum diketahui namanya dipertahankan utuh. Klik tombol <strong>"Jalankan Validasi Sekarang"</strong> untuk memulai pendeteksian anomali.
+                Tabel di bawah adalah <strong>data mentah asli</strong> dari file Excel. Sistem tidak mengubah berkas sumber secara otomatis. @if($batch->profile->slug === 'data-kepegawaian') Tiga kolom cadangan yang belum diketahui namanya dipertahankan utuh. @else Nomor telepon, SOBAT ID, dan nomor rekening disimpan sebagai teks. @endif Klik tombol <strong>"Jalankan Validasi Sekarang"</strong> untuk memulai pendeteksian anomali.
             </p>
         </div>
     </div>
@@ -66,7 +66,7 @@
                     <tr>
                         <th class="px-3 py-3 border-r border-slate-200 bg-slate-200/60 sticky left-0 z-10 text-center">Baris</th>
                         @foreach($batch->headers ?? [] as $columnIndex => $header)
-                            <th class="border-r border-slate-200 px-3 py-3 {{ in_array((int) $columnIndex, \App\Models\ValidationBatch::PRESERVED_SOURCE_COLUMN_INDICES, true) ? 'bg-amber-50 text-amber-900' : '' }}">
+                            <th class="border-r border-slate-200 px-3 py-3 {{ in_array((int) $columnIndex, $batch->preservedSourceColumnIndices(), true) ? 'bg-amber-50 text-amber-900' : '' }}">
                                 {{ $header }}
                             </th>
                         @endforeach
@@ -79,7 +79,7 @@
                                 {{ $row->row_number }}
                             </td>
                             @foreach($row->current_data as $colIdx => $val)
-                                <td class="border-r border-slate-100 px-3 py-2.5 font-mono text-[11px] {{ in_array((int) $colIdx, \App\Models\ValidationBatch::PRESERVED_SOURCE_COLUMN_INDICES, true) ? 'bg-amber-50/40' : '' }}">
+                                <td class="border-r border-slate-100 px-3 py-2.5 font-mono text-[11px] {{ in_array((int) $colIdx, $batch->preservedSourceColumnIndices(), true) ? 'bg-amber-50/40' : '' }}">
                                     @if($val === null || $val === '')
                                         <span class="text-slate-300 italic">(kosong)</span>
                                     @else

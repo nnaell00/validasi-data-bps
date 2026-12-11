@@ -13,7 +13,7 @@
                 <span>Berkas: {{ $batch->file_name }}</span>
             </div>
             <h1 class="text-2xl font-bold text-slate-800 tracking-tight">
-                Koreksi Data Pegawai (Baris #{{ $row->row_number }})
+                Koreksi Data (Baris #{{ $row->row_number }})
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
                 Perbaiki nilai data yang mengalami anomali. Seluruh riwayat perubahan akan dicatat ke audit log.
@@ -47,7 +47,7 @@
                 @foreach($batch->headers ?? [] as $colIndex => $headerName)
                     @php
                         $hasAnomaly = isset($anomaliesByColIndex[$colIndex]);
-                        $isRawCol = in_array((int) $colIndex, \App\Models\ValidationBatch::PRESERVED_SOURCE_COLUMN_INDICES, true);
+                        $isRawCol = in_array((int) $colIndex, $batch->preservedSourceColumnIndices(), true);
                         $currentVal = $isRawCol ? ($row->original_data[$colIndex] ?? '') : ($row->current_data[$colIndex] ?? '');
                         $originalVal = $row->original_data[$colIndex] ?? '';
                     @endphp

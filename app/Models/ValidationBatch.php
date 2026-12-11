@@ -40,6 +40,16 @@ class ValidationBatch extends Model
         return $this->belongsTo(ValidationProfile::class, 'validation_profile_id');
     }
 
+    /**
+     * @return array<int, int>
+     */
+    public function preservedSourceColumnIndices(): array
+    {
+        return $this->profile?->slug === 'petugas-olah-vpkrt'
+            ? []
+            : self::PRESERVED_SOURCE_COLUMN_INDICES;
+    }
+
     public function rows(): HasMany
     {
         return $this->hasMany(BatchRow::class)->orderBy('row_number');

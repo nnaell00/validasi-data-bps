@@ -67,6 +67,15 @@ class ExcelDataParser
             }
         }
 
+        foreach ($this->columnMapper->textIdentifierColumnIndexes($profileSlug ?? '', $headers) as $columnIndex) {
+            foreach ($cleanRows as &$row) {
+                if (array_key_exists($columnIndex, $row) && $row[$columnIndex] !== null) {
+                    $row[$columnIndex] = (string) $row[$columnIndex];
+                }
+            }
+            unset($row);
+        }
+
         return [
             'headers' => $headers,
             'rows' => $cleanRows,

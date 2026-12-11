@@ -8,6 +8,7 @@ use App\Models\RowAnomaly;
 use App\Models\ValidationBatch;
 use App\Services\EmployeeDataSummary;
 use App\Services\ValidationEngine;
+use App\Services\VpkrtDataSummary;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -59,7 +60,8 @@ class ValidationExecutionController extends Controller
     public function results(
         Request $request,
         ValidationBatch $batch,
-        EmployeeDataSummary $employeeDataSummary
+        EmployeeDataSummary $employeeDataSummary,
+        VpkrtDataSummary $vpkrtDataSummary,
     ): View {
         Gate::authorize('view', $batch);
 
@@ -94,6 +96,7 @@ class ValidationExecutionController extends Controller
         ];
 
         $informationSummary = null;
+        $vpkrtInformationSummary = null;
         if ($batch->profile?->slug === 'data-kepegawaian') {
             $genderRule = $batch->profile->rules->firstWhere('column_name', 'Jenis Kelamin');
             $genderOptions = $genderRule?->parameters['options'] ?? [];
@@ -110,6 +113,31 @@ class ValidationExecutionController extends Controller
                 $currentRows,
                 $genderOptions,
             );
+        } elseif ($batch->profile?->slug === 'petugas-olah-vpkrt') {
+            $confirmedCategoryOptions = [];
+            foreach ($batch->profile->rules as $rule) {
+                $options = $rule->parameters['options'] ?? [];
+                if (
+                    in_array($rule->column_name, ['Status Kawin', 'Pendidikan'], true)
+                    && ! $rule->needs_confirmation
+                    && is_array($options)
+                    && $options !== []
+                ) {
+                    $confirmedCategoryOptions[$rule->column_name] = $options;
+                }
+            }
+
+            $currentRows = BatchRow::query()
+                ->where('validation_batch_id', $batch->id)
+                ->select(['id', 'current_data'])
+                ->lazyById(500)
+                ->map(static fn (BatchRow $row): array => $row->current_data ?? []);
+
+            $vpkrtInformationSummary = $vpkrtDataSummary->summarize(
+                $batch->headers ?? [],
+                $currentRows,
+                $confirmedCategoryOptions,
+            );
         }
 
         return view('validation.results', compact(
@@ -119,6 +147,7 @@ class ValidationExecutionController extends Controller
             'search',
             'stats',
             'informationSummary',
+            'vpkrtInformationSummary',
         ));
     }
 
@@ -165,7 +194,7 @@ class ValidationExecutionController extends Controller
         $submittedData = $validated['data'];
         $originalData = $row->original_data;
 
-        foreach (ValidationBatch::PRESERVED_SOURCE_COLUMN_INDICES as $columnIndex) {
+        foreach ($batch->preservedSourceColumnIndices() as $columnIndex) {
             if (! array_key_exists($columnIndex, $submittedData)) {
                 continue;
             }
@@ -188,7 +217,7 @@ class ValidationExecutionController extends Controller
             foreach ($submittedData as $columnIndex => $newValue) {
                 $columnIndex = (int) $columnIndex;
 
-                if (in_array($columnIndex, ValidationBatch::PRESERVED_SOURCE_COLUMN_INDICES, true)) {
+                if (in_array($columnIndex, $batch->preservedSourceColumnIndices(), true)) {
                     continue;
                 }
 
@@ -332,6 +361,8 @@ class ValidationExecutionController extends Controller
                         ? (string) $anomalyItem['original_value']
                         : json_encode($anomalyItem['original_value']),
                     'error_message' => $anomalyItem['error_message'],
+                    'anomaly_type' => $anomalyItem['anomaly_type'] ?? null,
+                    'suggestion' => $anomalyItem['suggestion'] ?? null,
                     'needs_confirmation' => $anomalyItem['needs_confirmation'] ?? false,
                     'confirmation_note' => $anomalyItem['confirmation_note'] ?? null,
                     'is_resolved' => false,

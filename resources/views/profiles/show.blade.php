@@ -23,6 +23,7 @@
         </div>
     </div>
 
+    @if($profile->slug === 'data-kepegawaian')
     <!-- Banner Catatan Khusus & Integritas Data TA -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- Kotak 1: Aturan No. WA & 3 Kolom Unknown -->
@@ -33,6 +34,15 @@
                 </svg>
                 Aturan Khusus Kepegawaian BPS
             </div>
+            @else
+                <div class="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-900">
+                    <div class="font-bold text-amber-950">Konfigurasi Petugas Olah VPKRT</div>
+                    <p class="mt-1 leading-relaxed">
+                        Header harus sesuai nama dan urutan 15 kolom profil. Nomor telepon, SOBAT ID, dan nomor rekening disimpan sebagai teks.
+                        Aturan kategori, keunikan SOBAT ID, hubungan umur/tanggal lahir, kewajiban rekening/bank, dan referensi wilayah tidak aktif sebelum dikonfirmasi dan dikonfigurasi.
+                    </p>
+                </div>
+            @endif
             <ul class="list-disc list-inside space-y-1 text-amber-800">
                 <li><strong>No. WhatsApp</strong> wajib diisi semua pegawai dan nomor kosong dianggap anomali; format nomor Indonesia tetap diperiksa.</li>
                 <li><strong>3 Kolom Sumber yang belum diketahui namanya</strong> diabaikan dari penalti/anomali dan wajib dipertahankan utuh pada file ekspor.</li>
@@ -57,7 +67,7 @@
     <!-- Tabel Daftar Aturan Kolom -->
     <div class="app-card overflow-hidden">
         <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-            <h2 class="text-sm font-bold text-slate-800">Daftar Aturan Validasi per Kolom ({{ $profile->rules->count() }} Aturan)</h2>
+            <h2 class="text-sm font-bold text-slate-800">Daftar Aturan Validasi ({{ $profile->rules->count() }} Aturan; {{ $profile->active_rules_count }} Aktif)</h2>
         </div>
 
         <div class="app-table-wrap">
@@ -82,7 +92,10 @@
                                 #{{ $rule->column_index }}
                             </td>
                             <td class="px-4 py-3">
-                                <span class="font-bold text-slate-900">{{ $rule->column_name }}</span>
+                                <span class="font-bold text-slate-900" title="{{ $rule->description }}">{{ $rule->rule_name ?: $rule->column_name }}</span>
+                                @if($rule->rule_name && $rule->rule_name !== $rule->column_name)
+                                    <span class="block text-[10px] text-slate-500">{{ $rule->column_name }}</span>
+                                @endif
                             </td>
                             <td class="px-4 py-3 font-mono text-slate-600">
                                 <span class="px-2 py-0.5 bg-slate-100 rounded text-[11px]">{{ $rule->data_type }}</span>
@@ -98,13 +111,27 @@
                                 @if($rule->validation_type === 'regex')
                                     <span title="{{ $rule->parameters['pattern'] ?? '' }}">Regex: {{ Str::limit($rule->parameters['pattern'] ?? '', 22) }}</span>
                                 @elseif($rule->validation_type === 'in_list')
-                                    <span>Pilihan: {{ implode(', ', $rule->parameters['options'] ?? []) }}</span>
+                                    <span>Pilihan: {{ ($rule->parameters['options'] ?? []) !== [] ? implode(', ', $rule->parameters['options']) : 'Belum dikonfigurasi' }}</span>
                                 @elseif($rule->validation_type === 'date_format')
                                     <span>Tanggal ({{ $rule->parameters['format'] ?? 'Standar' }})</span>
                                 @elseif($rule->validation_type === 'phone')
-                                    <span>Format Telepon Indonesia</span>
+                                    <span>Telepon ({{ $rule->parameters['pattern'] ?? 'Standar' }})</span>
+                                @elseif($rule->validation_type === 'integer')
+                                    <span>Bilangan bulat (min {{ $rule->parameters['min'] ?? '-' }}, max {{ $rule->parameters['max'] ?? '-' }})</span>
+                                @elseif($rule->validation_type === 'email')
+                                    <span>Format email</span>
+                                @elseif($rule->validation_type === 'unique')
+                                    <span>Keunikan {{ $rule->column_name }}</span>
+                                @elseif($rule->validation_type === 'age_matches_date')
+                                    <span>Tanggal acuan: {{ $rule->parameters['reference_date'] ?: 'Belum ditentukan' }}</span>
+                                @elseif($rule->validation_type === 'paired_required')
+                                    <span>Pasangan: {{ implode(' + ', $rule->parameters['columns'] ?? []) }}</span>
+                                @elseif($rule->validation_type === 'wilayah_match')
+                                    <span>Referensi wilayah: {{ count($rule->parameters['mapping'] ?? []) }} entri</span>
+                                @elseif($rule->validation_type === 'text')
+                                    <span>Format teks</span>
                                 @else
-                                    <span class="text-slate-400">Cek Kelengkapan</span>
+                                    <span class="text-slate-400">Cek kelengkapan</span>
                                 @endif
                             </td>
                             <td class="px-4 py-3 max-w-xs text-slate-800">

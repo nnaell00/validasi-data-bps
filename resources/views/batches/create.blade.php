@@ -8,14 +8,17 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold text-slate-800 tracking-tight">Unggah Berkas Excel</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Unggah data kepegawaian untuk diperiksa anomali dan divalidasi kualitasnya.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Pilih profil yang sesuai dengan struktur data Excel yang akan diperiksa.</p>
         </div>
-        <div>
-            <a href="{{ route('batches.dummy-template') }}" class="app-button-success text-xs">
+        <div class="flex flex-col gap-2 sm:items-end">
+            <a id="dummy-template-link" href="{{ route('batches.dummy-template', ['profile' => $profiles->first()?->slug ?? 'data-kepegawaian']) }}" class="app-button-success text-xs">
                 <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                 </svg>
-                Unduh Data Dummy (Pengujian TA)
+                Unduh Template Dummy
+            </a>
+            <a id="dummy-anomaly-template-link" href="#" class="app-button-secondary text-xs hidden">
+                Unduh Data Uji Anomali
             </a>
         </div>
     </div>
@@ -29,7 +32,7 @@
             Petunjuk Pengujian & Keamanan Data (Sesuai Aturan TA)
         </div>
         <p class="leading-relaxed">
-            Gunakan tombol hijau di kanan atas <strong>"Unduh Data Dummy"</strong> untuk mendapatkan file Excel sintetis 20 baris data pegawai BPS (berisi kombinasi data valid dan variasi anomali, termasuk variasi No. WA dan 3 kolom raw). Data asli pegawai BPS tidak boleh diunggah tanpa izin resmi.
+        Gunakan tombol hijau untuk mengunduh file dummy sesuai profil yang dipilih.         Untuk profil VPKRT, template normal dan data uji anomali dapat diunduh terpisah. Seluruh data hanya untuk pengujian dan bukan identitas atau rekening aktif.
         </p>
     </div>
 
@@ -56,8 +59,12 @@
                 <select id="validation_profile_id" name="validation_profile_id" required
                     class="app-input">
                     @foreach($profiles as $profile)
-                        <option value="{{ $profile->id }}" {{ $loop->first ? 'selected' : '' }}>
-                            {{ $profile->name }} ({{ $profile->rules_count ?? $profile->rules->count() }} Aturan Validasi)
+                        <option value="{{ $profile->id }}"
+                            data-structure="{{ $profileStructures[$profile->id] }}"
+                            data-template-url="{{ route('batches.dummy-template', ['profile' => $profile->slug]) }}"
+                            data-anomaly-template-url="{{ $profile->slug === 'petugas-olah-vpkrt' ? route('batches.dummy-template', ['profile' => $profile->slug, 'dataset' => 'anomaly']) : '' }}"
+                            {{ (string) old('validation_profile_id', $profiles->first()?->id) === (string) $profile->id ? 'selected' : '' }}>
+                            {{ $profile->name }} ({{ $profile->active_rules_count }} Aturan Validasi Aktif)
                         </option>
                     @endforeach
                 </select>
@@ -85,10 +92,8 @@
             </div>
 
             <div class="p-4 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
-                <div class="font-bold text-slate-700">Struktur Kolom yang Didukung (20 Kolom):</div>
-                <div class="text-[11px] leading-relaxed text-slate-500">
-                    No., Nama, NIP, Stat.Jabatan, Pangkat, Gol.Akhir, TMT Gol., Pendidikan (SK), Tgl.Lulus (SK), Jenis Kelamin, Tgl.Lahir, NIK, <em>[3 Kolom Sumber Cadangan]</em>, MK, Pengingat SKS, Pengingat Pensiun, Pengingat KGB, No. WA.
-                </div>
+                <div class="font-bold text-slate-700">Struktur Kolom Profil Terpilih:</div>
+                <div id="profile-structure" class="text-[11px] leading-relaxed text-slate-500"></div>
             </div>
 
             <div class="flex items-center justify-end space-x-3 pt-4 border-t border-slate-200">
@@ -107,9 +112,27 @@
 </div>
 
 <script>
+    const profileSelect = document.getElementById('validation_profile_id');
+    const profileStructure = document.getElementById('profile-structure');
+    const dummyTemplateLink = document.getElementById('dummy-template-link');
+    const dummyAnomalyTemplateLink = document.getElementById('dummy-anomaly-template-link');
+
+    function updateSelectedProfile() {
+        const selectedProfile = profileSelect.selectedOptions[0];
+        profileStructure.textContent = selectedProfile.dataset.structure;
+        dummyTemplateLink.href = selectedProfile.dataset.templateUrl;
+        dummyAnomalyTemplateLink.classList.toggle('hidden', !selectedProfile.dataset.anomalyTemplateUrl);
+        if (selectedProfile.dataset.anomalyTemplateUrl) {
+            dummyAnomalyTemplateLink.href = selectedProfile.dataset.anomalyTemplateUrl;
+        }
+    }
+
+    profileSelect.addEventListener('change', updateSelectedProfile);
+    updateSelectedProfile();
+
     function updateFileName(input) {
         if (input.files && input.files[0]) {
-            document.getElementById('file-name-display').innerHTML = '<span class="text-blue-700 font-bold">File terpilih: ' + input.files[0].name + ' (' + (input.files[0].size / 1024).toFixed(1) + ' KB)</span>';
+            document.getElementById('file-name-display').textContent = 'File terpilih: ' + input.files[0].name + ' (' + (input.files[0].size / 1024).toFixed(1) + ' KB)';
         }
     }
 </script>

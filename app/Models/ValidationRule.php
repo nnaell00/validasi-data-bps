@@ -12,6 +12,8 @@ class ValidationRule extends Model
 
     protected $fillable = [
         'validation_profile_id',
+        'rule_name',
+        'description',
         'column_name',
         'column_index',
         'data_type',
