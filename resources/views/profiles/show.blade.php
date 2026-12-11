@@ -39,7 +39,7 @@
                     <div class="font-bold text-amber-950">Konfigurasi Petugas Olah VPKRT</div>
                     <p class="mt-1 leading-relaxed">
                         Header harus sesuai nama dan urutan 15 kolom profil. Nomor telepon, SOBAT ID, dan nomor rekening disimpan sebagai teks.
-                        Aturan kategori, keunikan SOBAT ID, hubungan umur/tanggal lahir, kewajiban rekening/bank, dan referensi wilayah tidak aktif sebelum dikonfirmasi dan dikonfigurasi.
+                        Format SOBAT ID harus tepat 12 digit angka. Keunikan SOBAT ID, aturan kategori, hubungan umur/tanggal lahir, kewajiban rekening/bank, dan referensi wilayah tetap nonaktif sampai dikonfirmasi dan dikonfigurasi.
                     </p>
                 </div>
             @endif

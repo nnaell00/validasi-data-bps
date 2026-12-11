@@ -53,7 +53,7 @@ class VpkrtProfileWorkflowTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Data Kepegawaian (17 Aturan Validasi Aktif)');
-        $response->assertSee('Petugas Olah VPKRT (11 Aturan Validasi Aktif)');
+        $response->assertSee('Petugas Olah VPKRT (12 Aturan Validasi Aktif)');
         $response->assertSee('Nama Lengkap, Alamat Detail, Alamat Kecamatan', false);
         $response->assertSee(route('batches.dummy-template', ['profile' => 'petugas-olah-vpkrt']), false);
         $response->assertSee(e(route('batches.dummy-template', [
@@ -106,12 +106,12 @@ class VpkrtProfileWorkflowTest extends TestCase
             $this->validVpkrtRow(['Umur' => 0]),
             $this->validVpkrtRow(['No Telp' => '12345']),
             $this->validVpkrtRow([
-                'SOBAT ID' => 'SIM-VPKRT-001',
+                'SOBAT ID' => '000000900001',
                 'No Telp' => '+6281200000006',
                 'Nama Bank' => '',
             ]),
             $this->validVpkrtRow([
-                'SOBAT ID' => 'SIM-VPKRT-007',
+                'SOBAT ID' => '000000900001',
                 'Umur' => 18,
                 'Tempat, Tanggal Lahir' => 'Purwakarta, 1990-05-20',
                 'JK' => 'Kategori Uji',
@@ -119,6 +119,10 @@ class VpkrtProfileWorkflowTest extends TestCase
                 'Pendidikan' => 'Kategori Uji',
             ]),
             $this->validVpkrtRow(['Nama Lengkap' => '123456']),
+            $this->validVpkrtRow(['SOBAT ID' => '00000090010']),
+            $this->validVpkrtRow(['SOBAT ID' => '0000009001001']),
+            $this->validVpkrtRow(['SOBAT ID' => '00000090A101']),
+            $this->validVpkrtRow(['SOBAT ID' => '00000090-101']),
         ];
         $filePath = $this->createExcelFile(self::HEADERS, $rows);
 
@@ -142,7 +146,7 @@ class VpkrtProfileWorkflowTest extends TestCase
         $this->post(route('validation.execute', $batch))
             ->assertRedirect(route('validation.results', $batch));
 
-        $this->assertSame(5, $batch->refresh()->summary['total_anomalies']);
+        $this->assertSame(9, $batch->refresh()->summary['total_anomalies']);
         $this->assertDatabaseHas('row_anomalies', [
             'validation_batch_id' => $batch->id,
             'column_name' => 'Email',
@@ -156,6 +160,15 @@ class VpkrtProfileWorkflowTest extends TestCase
             'anomaly_type' => 'date_format',
             'invalid_value' => 'Tanggal Tidak Valid',
         ]);
+        foreach (['00000090010', '0000009001001', '00000090A101', '00000090-101'] as $invalidSobatId) {
+            $this->assertDatabaseHas('row_anomalies', [
+                'validation_batch_id' => $batch->id,
+                'column_name' => 'SOBAT ID',
+                'anomaly_type' => 'regex',
+                'invalid_value' => $invalidSobatId,
+                'error_message' => 'SOBAT ID harus terdiri tepat dari 12 digit angka.',
+            ]);
+        }
         $this->assertDatabaseMissing('row_anomalies', [
             'validation_batch_id' => $batch->id,
             'column_name' => 'JK',
@@ -167,6 +180,7 @@ class VpkrtProfileWorkflowTest extends TestCase
         $this->assertDatabaseMissing('row_anomalies', [
             'validation_batch_id' => $batch->id,
             'column_name' => 'SOBAT ID',
+            'invalid_value' => '000000900001',
         ]);
         $this->assertDatabaseMissing('row_anomalies', [
             'validation_batch_id' => $batch->id,
@@ -330,7 +344,7 @@ class VpkrtProfileWorkflowTest extends TestCase
             $this->assertSame('(SYN-K01) KECAMATAN SINTETIS 01', $parsed['rows'][0][2]);
             $this->assertSame('(SYN-D01) DESA SINTETIS 01', $parsed['rows'][0][3]);
             $this->assertSame('+62 812-0000-0001', $parsed['rows'][0][10]);
-            $this->assertSame('SIM-VPKRT-000001', $parsed['rows'][0][11]);
+            $this->assertSame('000000900001', $parsed['rows'][0][11]);
             $this->assertSame('000000910137', $parsed['rows'][0][13]);
             $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('K4')->getDataType());
             $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('L4')->getDataType());
@@ -365,25 +379,28 @@ class VpkrtProfileWorkflowTest extends TestCase
         );
 
         $this->assertSame(self::HEADERS, $parsed['headers']);
-        $this->assertCount(16, $parsed['rows']);
-        $this->assertSame(6, $result['anomalies_count']);
+        $this->assertCount(19, $parsed['rows']);
+        $this->assertSame(10, $result['anomalies_count']);
         $this->assertSame(
-            ['Email', 'Umur', 'Umur', 'Umur', 'No Telp', 'Nama Lengkap'],
+            ['Email', 'Umur', 'Umur', 'Umur', 'No Telp', 'Nama Lengkap', 'SOBAT ID', 'SOBAT ID', 'SOBAT ID', 'SOBAT ID'],
             array_column($result['anomalies'], 'column_name'),
         );
         $this->assertSame(
-            ['email', 'integer', 'integer', 'integer', 'phone', 'text'],
+            ['email', 'integer', 'integer', 'integer', 'phone', 'text', 'regex', 'regex', 'regex', 'regex'],
             array_column($result['anomalies'], 'anomaly_type'),
         );
         $this->assertNotContains('Nomor Rekening', array_column($result['anomalies'], 'column_name'));
         $this->assertNotContains('Nama Bank', array_column($result['anomalies'], 'column_name'));
-        $this->assertNotContains('SOBAT ID', array_column($result['anomalies'], 'column_name'));
         $this->assertNotContains('JK', array_column($result['anomalies'], 'column_name'));
         $this->assertNotContains('Status Kawin', array_column($result['anomalies'], 'column_name'));
         $this->assertNotContains('Pendidikan', array_column($result['anomalies'], 'column_name'));
         $this->assertNotContains('Alamat Kecamatan', array_column($result['anomalies'], 'column_name'));
-        $this->assertSame('SIM-VPKRT-000101', $parsed['rows'][0][11]);
-        $this->assertSame('SIM-VPKRT-000101', $parsed['rows'][9][11]);
+        $this->assertSame('000000900101', $parsed['rows'][0][11]);
+        $this->assertSame('000000900101', $parsed['rows'][9][11]);
+        $this->assertSame(
+            ['00000090010', '0000009001001', '00000090A101', '00000090-101'],
+            array_column(array_slice($parsed['rows'], 10, 4), 11),
+        );
     }
 
     public function test_normal_vpkrt_dummy_upload_and_export_preserve_leading_zeroes(): void
@@ -411,6 +428,7 @@ class VpkrtProfileWorkflowTest extends TestCase
             ->firstOrFail();
         $this->assertSame(30, $batch->total_rows);
         $this->assertSame('000000910137', $batch->rows()->firstOrFail()->original_data[13]);
+        $this->assertSame('000000900001', $batch->rows()->firstOrFail()->original_data[11]);
 
         $this->post(route('validation.execute', $batch))
             ->assertRedirect(route('validation.results', $batch));
@@ -460,6 +478,8 @@ class VpkrtProfileWorkflowTest extends TestCase
         $spreadsheet = $this->spreadsheetFromDownload($exportResponse);
         $this->assertSame('000000910137', $spreadsheet->getActiveSheet()->getCell('N2')->getValue());
         $this->assertSame(DataType::TYPE_STRING, $spreadsheet->getActiveSheet()->getCell('N2')->getDataType());
+        $this->assertSame('000000900001', $spreadsheet->getActiveSheet()->getCell('L2')->getValue());
+        $this->assertSame(DataType::TYPE_STRING, $spreadsheet->getActiveSheet()->getCell('L2')->getDataType());
         $spreadsheet->disconnectWorksheets();
     }
 
@@ -653,7 +673,7 @@ class VpkrtProfileWorkflowTest extends TestCase
             'Pendidikan' => 'Kategori Uji',
             'Pekerjaan' => 'Pengolah Data',
             'No Telp' => '081200000001',
-            'SOBAT ID' => 'SIM-VPKRT-001',
+            'SOBAT ID' => '000000900001',
             'Email' => 'responden@example.test',
             'Nomor Rekening' => '000012345678901',
             'Nama Bank' => 'Bank Contoh',
